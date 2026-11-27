@@ -66,3 +66,5 @@ step-8 : once the application builder is running pointing to our application. no
          Verify that the deployments are running.
 
          kubectl get deployment -n kube-system aws-load-balancer-controller
+Note: Delete the cluster
+eksctl delete cluster --name demo-cluster --region us-east-1
