@@ -8,9 +8,61 @@ step-1 : Getting pre-requisite ready on the machine we are working on.
        iii) AWS account to configure on your machine.
 
 step-2 : Creating an EKS cluster on AWS using fargate. Once created we are updating it to latest version of the cluster.
+         eksctl create cluster --name demo-cluster --region ap-south-2 --fargate
+
 step-3 : Creating an fargate profile and namespace called game-2048 to deploy our application on this namespace.
+         Create Fargate profile
+         eksctl create fargateprofile \
+             --cluster demo-cluster \
+             --region ap-south-2 \
+             --name alb-sample-app \
+             --namespace game-2048
+
 step-4 : We are going to deploy the game build into the EKS cluster we just built.
+         kubectl apply -f https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v2.5.4/docs/examples/2048/2048_full.yaml
+
 step-5 : To make the application work, we have to update service account. By attaching the IAM-Identity-provider, to  make sure it works with other AWS services.
+         eksctl utils associate-iam-oidc-provider --cluster $cluster_name --approve
+
 step-6 : Once IAM-Identity-provider is assigned/installed in to service account. Now service account requires the role and policies to have access to necessary AWS services.
+         Download IAM policy:
+          curl -O https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v2.11.0/docs/install/iam_policy.json
+
+         Create IAM Policy
+
+                  aws iam create-policy \
+                      --policy-name AWSLoadBalancerControllerIAMPolicy \
+                      --policy-document file://iam_policy.json
+
+         Create IAM Role
+                  
+                  eksctl create iamserviceaccount \
+                    --cluster=<your-cluster-name> \
+                    --namespace=kube-system \
+                    --name=aws-load-balancer-controller \
+                    --role-name AmazonEKSLoadBalancerControllerRole \
+                    --attach-policy-arn=arn:aws:iam::<your-aws-account-id>:policy/AWSLoadBalancerControllerIAMPolicy \
+                    --approve
+
 step-7 : To make this application accessable to the world, we are creating Application Load balancer using Helm charts.
+         Deploy ALB controller
+         Add helm repo
+         
+                  helm repo add eks https://aws.github.io/eks-charts
+                  Update the repo
+         
+                  helm repo update eks
+
+         Install
+         
+                  helm install aws-load-balancer-controller eks/aws-load-balancer-controller -n kube-system \
+                    --set clusterName=<your-cluster-name> \
+                    --set serviceAccount.create=false \
+                    --set serviceAccount.name=aws-load-balancer-controller \
+                    --set region=<your-region> \
+                    --set vpcId=<your-vpc-id>
+
 step-8 : once the application builder is running pointing to our application. now it is accessible using the load balancer link in EC2.
+         Verify that the deployments are running.
+
+         kubectl get deployment -n kube-system aws-load-balancer-controller
